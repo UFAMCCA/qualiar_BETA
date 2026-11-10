@@ -144,6 +144,7 @@ def qc_ab(a, b):
 def leitura_10min(s):
     """Média de 10 min sem correção (como no mapa da PurpleAir), com o mesmo controle de canais."""
     a, b = s.get("a10"), s.get("b10")
+    a, b = (None if v is not None and v > C.PM_BRUTO_MAX else v for v in (a, b))
     canal = C.CANAL_UNICO.get(s.get("id"))
     if canal:
         v = a if canal == "a" else b
@@ -159,16 +160,22 @@ def processar_sensor(s):
     s["pm10min_bruto"] = leitura_10min(s)
     a, b = s.get("a"), s.get("b")
     canal = C.CANAL_UNICO.get(s.get("id"))
+    acima = [v for v in (a, b) if v is not None and v > C.PM_BRUTO_MAX]
     if canal:   # um canal com defeito conhecido: usa só o outro (config.CANAL_UNICO)
         v = a if canal == "a" else b
+        if v is not None and v > C.PM_BRUTO_MAX:
+            v = None
         s["valido"] = v is not None
-        s["motivo"] = f"só o canal {canal.upper()} (o outro está com defeito)"
+        s["motivo"] = (f"só o canal {canal.upper()} (o outro está com defeito)" if v is not None
+                       else f"canal {canal.upper()} acima do limite físico do sensor")
         s["pm_bruto"] = None if v is None else round(v, 1)
         s["pm"] = round(correcao_epa(v, s.get("ur")), 1) if v is not None else None
         s["classe"] = C.classe_de(s["pm"])
         return s
     ok, motivo = qc_ab(a, b)
     vals = [v for v in (a, b) if v is not None]
+    if acima:   # leitura impossível em algum canal: defeito, não fumaça
+        ok, motivo = False, f"leitura acima do limite físico do sensor ({max(acima):.0f} µg/m³)"
     s["valido"] = bool(ok and vals)
     s["motivo"] = motivo if not s["valido"] or motivo != "ok" else None
     s["pm_bruto"] = round(sum(vals) / len(vals), 1) if vals else None
@@ -840,6 +847,11 @@ def prever(agora, p0, historico, meteo, focos, lavagem=None, chuva_obs=None, cam
                               "fator_ventilacao": round(fv_l, 2), "fumaca_distante_ug": round(k_l * x_l, 1),
                               "dtheta_k": None if CL.dtheta(m)[0] is None else round(CL.dtheta(m)[0], 1),
                               "richardson": None if CL.richardson(m) is None else round(CL.richardson(m), 2)})
+        # ENS (publicada desde 09/11/2026): média simples de F24P, CAMS ajustado e persistência.
+        # No teste fora da amostra (20/10 a 09/11) errou 5-18% menos que a F24 em 6-24 h nas três
+        # cidades avaliadas, sem perder acerto de classe; trocar de variante pelo desempenho recente foi pior.
+        membros = [p0 if n == "persistencia" else variantes.get(n, variantes["F24"]) for n in C.ENS_MEMBROS]
+        variantes["ENS"] = round(sum(membros) / len(membros), 1)
         pm = variantes[C.MODELO_PUBLICADO]
         sig = C.SIGMA_BASE + C.SIGMA_POR_RAIZ_H * math.sqrt(h)
         prev.append({
@@ -1467,7 +1479,7 @@ def processar_regiao(reg, a, agora, h0, teste, status, chave, purpleair, amostra
                   "criterios": {"recem_extinto_h": C.RECEM_EXTINTO_H, "incendio_duracao_h": C.INCENDIO_DURACAO_H,
                                 "incendio_pixels": C.INCENDIO_PIXELS, "incendio_frp_mw": C.INCENDIO_FRP_MW},
                   "aneis_km": C.IFB_ANEIS_KM},
-        "modelo": {"versao": f"v0.5 · variante {C.MODELO_PUBLICADO} (fundo regional + fogo a barlavento + chuva prevista e observada)", **info,
+        "modelo": {"versao": f"v0.6 · variante {C.MODELO_PUBLICADO} (conjunto: F24P + CAMS ajustado + persistência)", **info,
                    "variantes_no_site": no_site,
                    "tem_925": any(l.get("v925") is not None for l in meteo),
                    "parametros": {"pm_base": C.PM_BASE, "tau_persist_h": C.TAU_PERSIST_H, "k_fogo_inicial": C.K_FOGO,

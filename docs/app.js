@@ -402,7 +402,7 @@ function desenharGrafico(el, d, h0) {
     const cams = n === "CAMS", cor = cams ? "#4f6fb8" : "var(--tinta-3)";
     s += `<path d="${pts.map((p, i) => `${i ? "L" : "M"}${X(+p.t).toFixed(1)} ${Y(p.v).toFixed(1)}`).join("")}" fill="none" stroke="${cor}" stroke-width="${cams ? 1.8 : 1.2}" stroke-dasharray="${cams ? "6 3" : ["3 3", "1 3", "7 3"][k % 3]}"><title>${cams ? "CAMS (Copernicus) ajustado ao medido" : "variante em teste: " + esc(n)}</title></path>`;
     const ult = pts[pts.length - 1];
-    rotulos.push({ n: cams ? n : `${n} (teste)`, x: X(+ult.t) - 4, y: Y(ult.v) - 5, cor });
+    rotulos.push({ n: cams ? n : n === "F24" ? "F24 (anterior)" : `${n} (teste)`, x: X(+ult.t) - 4, y: Y(ult.v) - 5, cor });
   });
   // rótulo da linha publicada, para não confundir com as variantes em teste
   if (prv.length) { const u = prv[prv.length - 1]; rotulos.push({ n: `${pub} (publicada)`, x: X(+u.t) - 4, y: Y(u.v) - 5, cor: "var(--tinta)" }); }

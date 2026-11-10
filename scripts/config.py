@@ -48,6 +48,12 @@ SENSORES_MIN = 2                    # mínimo de sensores válidos para a median
 #   165023 UEA_EducAIR_19 (Parintins): canal B travado perto de 5.000 µg/m³ desde pelo menos 20/10/2026;
 #          o canal A acompanha as duas estações da SEMA.
 CANAL_UNICO = {206677: "b", 165023: "a"}
+#   Desde 02/11/2026 o canal A do 165023 também passou a marcar ~25.000 µg/m³ em várias horas;
+#   essas leituras caem no limite físico abaixo.
+
+# Leitura bruta (cf_1) acima deste valor é defeito do sensor, não fumaça: o Plantower satura
+# perto de 1.000 µg/m³ e as maiores leituras reais em Parintins (out-nov/2026) ficaram abaixo de 1.500.
+PM_BRUTO_MAX = 2500.0
 
 # ---------------------------------------------------------------- regiões
 # Manaus é a região original (focos do MonitorBETA, NAMA como centro). As
@@ -105,7 +111,7 @@ METAR_EXTRA = {
 VARIANTES_NO_SITE = ("F24", "F24R")
 # Sempre mostradas no site, além da publicada e da melhor em teste: o CAMS
 # (Copernicus) antecipa os picos de fumaça regional, mesmo errando o valor.
-VARIANTES_FIXAS_NO_SITE = ("CAMS",)
+VARIANTES_FIXAS_NO_SITE = ("CAMS", "F24")   # F24 = versão publicada até 09/11/2026, para comparação
 
 # ---------------------------------------------------------------- classes
 # Cores do quadro oficial do IQAr: verde, amarelo, laranja, vermelho e roxo.
@@ -278,8 +284,10 @@ TAU_CHUVA_H = 3.0             # o efeito de uma chuva prevista passa em ~3 h (n�
 #   "F24U" = F24R + trajetórias em 925 e 850 hPa + ventilação + ilha de calor
 #   "F24L" = F24U com a camada limite corrigida (Dias-Júnior et al., 2022): diluição da
 #            fumaça distante e ventilação pela camada corrigida, alfa calibrado
-MODELO_PUBLICADO = "F24"
-VARIANTES = ("F24", "F48", "F24P", "CAMS", "F24N", "F24R", "F24U", "F24L", "v0.3")
+MODELO_PUBLICADO = "ENS"
+# Conjunto publicado: média simples destes membros ("persistencia" = valor medido agora).
+ENS_MEMBROS = ("F24P", "CAMS", "persistencia")
+VARIANTES = ("ENS", "F24", "F48", "F24P", "CAMS", "F24N", "F24R", "F24U", "F24L", "v0.3")
 VARIANTES_NO_GRAFICO = ("F24R",)
 
 # Perfil horário (F24P): razão entre a mediana de cada hora e a média das 24 h
