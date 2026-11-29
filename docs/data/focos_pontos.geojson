@@ -1,1 +1,1 @@
-{"type":"FeatureCollection","features":[{"type":"Feature","geometry":{"type":"Point","coordinates":[-60.3309,-1.05751]},"properties":{"id":"E32ab394f7c","municipio":"Presidente Figueiredo","categoria":"extinto","provavel_incendio":false,"dist_km":229.6,"rumo":350.0,"idade_h":36.5,"frp_max":24.88,"n_pixels":2,"duracao_h":0.0,"ultima_deteccao":"2026-11-27T17:43:00Z","primeira_deteccao":"2026-11-27T17:43:00Z","fim_emissao":"2026-11-28T00:22:00Z","influencia":{"0":0.0,"1":0.0}}}]}
+{"type":"FeatureCollection","features":[]}
