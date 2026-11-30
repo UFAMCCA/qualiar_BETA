@@ -1,1 +1,1 @@
-{"type":"FeatureCollection","features":[{"type":"Feature","geometry":{"type":"Point","coordinates":[-57.44247,-2.61081]},"properties":{"id":"Ebabdd90b15","municipio":"Urucurituba","categoria":"recem_extinto","provavel_incendio":false,"dist_km":124.6,"rumo":62.0,"idade_h":12.4,"frp_max":2.73,"n_pixels":2,"duracao_h":4.32,"ultima_deteccao":"2026-11-30T04:50:00Z","primeira_deteccao":"2026-11-30T00:31:00Z","fim_emissao":"2026-11-30T05:48:00Z","influencia":{}}}]}
+{"type":"FeatureCollection","features":[]}
