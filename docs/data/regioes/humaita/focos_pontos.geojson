@@ -1,1 +1,1 @@
-{"type":"FeatureCollection","features":[{"type":"Feature","geometry":{"type":"Point","coordinates":[-64.4702,-9.13686]},"properties":{"id":"E7f251a8da6","municipio":"Porto Velho (RO)","categoria":"extinto","provavel_incendio":false,"dist_km":240.7,"rumo":221.0,"idade_h":35.1,"frp_max":17.55,"n_pixels":1,"duracao_h":0.0,"ultima_deteccao":"2026-11-28T18:06:00Z","primeira_deteccao":"2026-11-28T18:06:00Z","fim_emissao":"2026-11-28T19:02:00Z","influencia":{"6":0.0}}}]}
+{"type":"FeatureCollection","features":[]}
