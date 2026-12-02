@@ -50,6 +50,11 @@ HORARIOS = {
     8: ("ESTA TARDE · 12h ÀS 18h", 0, 12, 18),
     14: ("ESTA NOITE E MADRUGADA · 19h ÀS 06h", 0, 19, 30),   # 30 = 06h do dia seguinte
 }
+# Fim da janela de 24 h usada no critério de média diária: o início do turno a que a nota se refere.
+# A média combina as horas já medidas com as previstas até lá (às 20h30, de 07h de hoje às 06h de amanhã),
+# para que uma melhora prevista para a madrugada (chuva, dispersão) entre na decisão sobre o turno.
+FIM_MEDIA24 = {20: (1, 6), 2: (0, 6), 8: (0, 12), 14: (0, 19)}   # horário -> (dia relativo, hora local)
+MEDIA24_MIN_HORAS = 18
 MINUTO_EMISSAO = 30
 TOLERANCIA_H = 2.0                   # até 2 h depois do horário ainda sai (atrasos do GitHub)
 ESPERA_MAX_MIN = 75                  # espera a coleta da hora cheia até 21h45 (no boletim das 20h30)
@@ -128,6 +133,13 @@ def cartao(reg, dados, h, em):
     if idade > 3:
         out["aviso"] = f"Última medição às {out['hora']} (dados atrasados)."
     base = em.replace(hour=0, minute=0)
+    d24, h24 = FIM_MEDIA24[h]
+    fim24 = base + timedelta(days=d24, hours=h24)
+    p24 = next((p for p in dados.get("previsao", []) if parse_iso(p["t"]).astimezone(TZ) == fim24), None)
+    if p24 and p24.get("media24") is not None and (p24.get("horas_media24") or 0) >= MEDIA24_MIN_HORAS:
+        out.update({"media24_prev": round(p24["media24"]), "media24_prev_hora": fim24.strftime("%Hh"),
+                    "media24_prev_classe": classe_de(p24["media24"])["nome"],
+                    "media24_prev_horas_obs": p24.get("horas_obs_media24")})
     ini = base + timedelta(days=ddia, hours=hi)
     fim = base + timedelta(days=ddia, hours=hf)
     jan = [p for p in dados.get("previsao", []) if ini <= parse_iso(p["t"]).astimezone(TZ) <= fim]
@@ -323,18 +335,23 @@ def texto_whatsapp(edicao, cards, em, notas=()):
 # ---------------------------------------------------------------- nota técnica (B ou C)
 # Critérios da Comissão (protocolo de outubro de 2026, classes da Resolução CONAMA nº 506/2024)
 NIVEIS = {
+    # Tom orientativo, coerente com a nota informativa (docs/boletim/nota-informativa.html):
+    # as ações são recomendações técnicas gerais; quem decide é a Administração Superior
+    # e, no interior, as direções das unidades.
     "B": {"titulo": "B · ATIVIDADES COM RESTRIÇÃO", "cor": "#e0812f", "tinta": "#1d2430",
-          "acoes": ["Suspender atividades físicas e de campo ao ar livre.",
-                    "Dispensar sem falta pessoas de grupos sensíveis (asma, doenças cardíacas, gestantes) e, "
-                    "se necessário, prever reposição, a critério do professor.",
-                    "Autorizar atividades híbridas.",
+          "acoes": ["Evitar atividades físicas e de campo ao ar livre.",
+                    "Considerar a dispensa de pessoas de grupos sensíveis (asma, doenças cardíacas, gestantes), "
+                    "com possibilidade de reposição.",
+                    "Admitir atividades remotas quando viável.",
                     "PFF2 para quem trabalha ao ar livre.",
-                    "Solicitar às direções que providenciem salas climatizadas de permanência."]},
+                    "Priorizar ambientes fechados e, quando disponíveis, climatizados."]},
     "C": {"titulo": "C · SUSPENSÃO PRESENCIAL", "cor": "#b3221c", "tinta": "#ffffff",
           "acoes": ["Suspender as atividades presenciais do {turno}, com autorização para aulas remotas.",
                     "Reavaliar no próximo boletim ({proximo}).",
                     "Serviços essenciais seguem, com proteção (PFF2 e ambientes fechados)."]},
 }
+CARATER = ("Recomendações técnicas e orientativas: a adoção, no todo, em parte ou de forma adaptada, "
+           "cabe à Administração Superior e, no interior, às direções das unidades, que consideram também outros critérios.")
 TURNO = {20: "turno da manhã de amanhã", 2: "turno da manhã de hoje", 8: "turno da tarde de hoje", 14: "turno da noite de hoje"}
 
 
@@ -342,16 +359,23 @@ def recomendacao(c):
     """'A', 'B' ou 'C' e os motivos, pelos critérios da Comissão:
     C: medição acima de 125 e previsão de seguir acima de 125 nas próximas 6 h, ou média de 24 h acima de 75;
     B: medido ou previsto entre 50 e 125 (ou acima), ou média de 24 h acima de 50;
-    A: medido e previsto abaixo de 50."""
+    A: medido e previsto abaixo de 50.
+    A média de 24 h é a que termina no início do turno (medido + previsto, FIM_MEDIA24); sem previsão
+    suficiente, vale a média das últimas 24 h medidas."""
     if c.get("sem_dados"):
         return "A", []
-    agora, m24 = c["pm"], c.get("media24")
+    agora = c["pm"]
+    if c.get("media24_prev") is not None:
+        m24, m24_txt = c["media24_prev"], f"média de 24 h prevista até as {c['media24_prev_hora']} de {c['media24_prev']} µg/m³"
+    else:
+        m24 = c.get("media24")
+        m24_txt = f"média das últimas 24 h de {m24} µg/m³"
     prev = max([v for v in (c.get("prev_max"), c.get("prox6_max")) if v is not None], default=None)
     motivos_c, motivos_b = [], []
     if agora > 125 and c.get("prox6_min") is not None and c["prox6_min"] > 125:
         motivos_c.append(f"medição de {agora} µg/m³ às {c['hora']}, com previsão de seguir acima de 125 nas próximas 6 h")
     if m24 is not None and m24 > 75:
-        motivos_c.append(f"média das últimas 24 h de {m24} µg/m³ (acima de 75)")
+        motivos_c.append(f"{m24_txt} (acima de 75)")
     if motivos_c:
         return "C", motivos_c
     if agora > 50:
@@ -360,7 +384,7 @@ def recomendacao(c):
         quando = f"às {c['pior_hora']}" if c.get("prev_max") == prev else "nas próximas 6 h"
         motivos_b.append(f"previsão de até {prev} µg/m³ {quando} (acima de 50)")
     if m24 is not None and m24 > 50:
-        motivos_b.append(f"média das últimas 24 h de {m24} µg/m³ (acima de 50)")
+        motivos_b.append(f"{m24_txt} (acima de 50)")
     return ("B", motivos_b) if motivos_b else ("A", [])
 
 
@@ -380,11 +404,12 @@ def nota_texto(n, c, em):
     linhas = [f"*NOTA TÉCNICA Nº {n['numero']}/{n['ano']} · {COMISSAO}*",
               f"{n['nome']} · {em.strftime('%d/%m/%Y %Hh%M')}", "",
               f"*Recomendação: {n['titulo']}* ({n['turno']})", "",
-              f"Agora ({c['hora']}): {c['pm']} µg/m³, {c['classe']}" + (f"; média de 24 h: {c['media24']} µg/m³" if c.get("media24") is not None else "")]
+              f"Agora ({c['hora']}): {c['pm']} µg/m³, {c['classe']}" + (f"; média das últimas 24 h: {c['media24']} µg/m³" if c.get("media24") is not None else "")
+              + (f"; média de 24 h prevista até as {c['media24_prev_hora']}: {c['media24_prev']} µg/m³" if c.get("media24_prev") is not None else "")]
     if c.get("prev_faixa"):
         linhas.append(f"Previsão ({c['janela'].split('·')[-1].strip().lower()}): {c['prev_faixa']} µg/m³, pior hora {c['pior_hora']}")
     linhas += ["", "Motivo: " + "; ".join(n["motivos"]) + ".", ""] + [f"• {a}" for a in n["acoes"]]
-    linhas += ["", "Emitida automaticamente pelos critérios da Comissão (Resolução CONAMA nº 506/2024)."]
+    linhas += ["", CARATER, "", "Emitida automaticamente pelos critérios da Comissão (Resolução CONAMA nº 506/2024)."]
     return "\n".join(linhas)
 
 
@@ -395,7 +420,9 @@ def nota_html(n, c, em, logo_src):
     nv = NIVEIS[n["nivel"]]
     prev = (f'<div class="l">Previsão ({e(c["janela"].split("·")[-1].strip().lower())}): <b>{e(c["prev_faixa"])} µg/m³</b>, pior hora {e(c["pior_hora"])} ({e(c["pior_classe"])})</div>'
             if c.get("prev_faixa") else "")
-    m24 = f' · média de 24 h: <b>{c["media24"]} µg/m³</b> ({e(c["classe24"])})' if c.get("media24") is not None else ""
+    m24 = f' · média das últimas 24 h: <b>{c["media24"]} µg/m³</b>' if c.get("media24") is not None else ""
+    m24p = (f'<div class="l">Média de 24 h prevista até as {e(c["media24_prev_hora"])} (medido + previsto): '
+            f'<b>{c["media24_prev"]} µg/m³</b> ({e(c["media24_prev_classe"])})</div>' if c.get("media24_prev") is not None else "")
     motivos = "".join(f"<li>{e(m)}</li>" for m in n["motivos"])
     acoes = "".join(f"<li>{e(a)}</li>" for a in n["acoes"])
     titulo = COMISSAO.replace(" da UFAM", "") if logo_src else COMISSAO
@@ -412,16 +439,18 @@ def nota_html(n, c, em, logo_src):
 .rot{{font-size:21px;font-weight:700;letter-spacing:.12em;color:#4a5361}}
 ul{{margin:0;padding-left:30px;display:flex;flex-direction:column;gap:8px;font-size:26px;line-height:1.3}}
 .motivo li{{font-size:23px;color:#3a4350}}
-.pe{{margin-top:auto;display:flex;flex-direction:column;gap:6px;font-size:20px;color:#5b6473;padding-top:10px;border-top:1px solid #dedbd2}}.pe b{{color:#1f3a5f}}
+.carater{{margin-top:auto;border-left:6px solid #1f3a5f;padding:6px 0 6px 18px;font-size:22px;line-height:1.3;color:#1f3a5f}}
+.pe{{display:flex;flex-direction:column;gap:6px;font-size:20px;color:#5b6473;padding-top:10px;border-top:1px solid #dedbd2}}.pe b{{color:#1f3a5f}}
 sub{{font-size:.62em;vertical-align:baseline;position:relative;top:.3em;line-height:0}}
 </style></head><body><div class="card">
   <div class="topo">{logo}<div class="org">{titulo}</div></div>
   <div><div class="cid">{e(n["nome"])}</div><div class="tit">NOTA TÉCNICA Nº {n["numero"]}/{n["ano"]}</div><div class="sub">{e(data)}</div></div>
   <div class="faixa"><div class="r">RECOMENDAÇÃO</div><div class="n">{e(n["titulo"])}</div><div class="t">para o {e(n["turno"])}</div></div>
   <div class="sit"><div class="rot">SITUAÇÃO</div>
-    <div class="l">Agora ({e(c["hora"])}): <b>{c["pm"]} µg/m³</b>, {e(c["classe"])}{m24}</div>{prev}</div>
+    <div class="l">Agora ({e(c["hora"])}): <b>{c["pm"]} µg/m³</b>, {e(c["classe"])}{m24}</div>{m24p}{prev}</div>
   <div class="motivo"><div class="rot">MOTIVO</div><ul>{motivos}</ul></div>
-  <div><div class="rot">O QUE FAZER</div><ul>{acoes}</ul></div>
+  <div><div class="rot">AÇÕES RECOMENDADAS</div><ul>{acoes}</ul></div>
+  <div class="carater">{e(CARATER)}</div>
   <div class="pe"><div>Emitida automaticamente pelos critérios da Comissão (Resolução CONAMA nº 506/2024), com MP<sub>2,5</sub> dos sensores PurpleAir e previsão QUALIAR-UFAM. Reavaliação: {e(n["proximo"])}.</div>
     <b>{e(SITE.replace("https://", ""))}boletim</b></div>
 </div></body></html>'''

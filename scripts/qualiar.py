@@ -16,6 +16,7 @@ import argparse
 import gzip
 import json
 import math
+import statistics
 import os
 import random
 import sys
@@ -111,9 +112,31 @@ def ponto_cardeal(g):
 
 # ================================================================ PM2,5
 def correcao_epa(cf1: float, ur: float | None) -> float:
-    """Correção EPA para PurpleAir (Barkjohn et al. 2021) com a extensão para
-    fumaça extrema (Barkjohn et al. 2022). cf1 = média dos canais A e B (cf_1)."""
+    """Correção EPA para PurpleAir sobre o canal cf_1 (média dos canais A e B),
+    conforme Barkjohn et al. (2022), Sensors 22(24):9669, eqs. 1-3:
+      cf1 < 570:        0,524·cf1 − 0,0862·UR + 5,75   (correção nacional dos EUA, Barkjohn et al. 2021)
+      570 ≤ cf1 < 611:  transição linear entre as duas equações
+      cf1 ≥ 611:        4,21e-4·cf1² + 0,392·cf1 + 3,44 (fumaça extrema)
+    Até 01/12/2026 o sistema usava, por engano, a equação por faixas do mapa de fumaça da EPA
+    (coeficientes 0,786 e 0,69), que foi escrita para o canal cf_atm; aplicada ao cf_1 ela
+    superestimava os valores acima de ~30 µg/m³ (de 20% a 50%)."""
     ur = 50.0 if ur is None else max(0.0, min(100.0, ur))
+    pa = max(0.0, cf1)
+    baixa = 0.524 * pa - 0.0862 * ur + 5.75
+    alta = 4.21e-4 * pa ** 2 + 0.392 * pa + 3.44
+    if pa < 570:
+        v = baixa
+    elif pa < 611:
+        f = 0.0244 * pa - 13.9
+        v = f * alta + (1 - f) * baixa
+    else:
+        v = alta
+    return max(0.0, v)
+
+
+def _correcao_antiga(cf1: float, ur: float) -> float:
+    """Equação usada até 01/12/2026 (a do mapa de fumaça da EPA, feita para cf_atm, aplicada ao cf_1).
+    Só serve para desfazer a correção antiga no histórico (migrar_correcao)."""
     pa = max(0.0, cf1)
     if pa < 30:
         v = 0.524 * pa - 0.0862 * ur + 5.75
@@ -131,6 +154,57 @@ def correcao_epa(cf1: float, ur: float | None) -> float:
     return max(0.0, v)
 
 
+def recorrigir(pm_antigo: float, ur: float | None) -> float | None:
+    """Recupera a leitura bruta (cf_1) a partir do valor corrigido pela equação antiga e aplica a
+    correção atual. Devolve None se a leitura bruta passar do limite físico do sensor."""
+    ur = 50.0 if ur is None else max(0.0, min(100.0, ur))
+    if pm_antigo <= 0:
+        return correcao_epa(0.0, ur)
+    lo, hi = 0.0, 20000.0
+    for _ in range(60):   # a equação antiga é crescente na leitura bruta: busca binária
+        meio = (lo + hi) / 2
+        if _correcao_antiga(meio, ur) < pm_antigo:
+            lo = meio
+        else:
+            hi = meio
+    bruto = (lo + hi) / 2
+    if bruto > C.PM_BRUTO_MAX:
+        return None
+    return round(correcao_epa(bruto, ur), 1)
+
+
+def migrar_correcao(historico: dict) -> int:
+    """Converte, uma única vez, o histórico gravado com a correção antiga para a atual
+    (Barkjohn et al. 2022 sobre cf_1). Recalcula cada sensor e a mediana de cada hora."""
+    n = 0
+    for x in historico.get("horas", []):
+        sens, met = x.get("sensores") or {}, x.get("met") or {}
+        if not sens:
+            continue
+        novos = {}
+        for sid, pm in sens.items():
+            if not isinstance(pm, (int, float)):
+                continue
+            ur = (met.get(sid) or [None, None])[1]
+            v = recorrigir(pm, ur)
+            if v is None:
+                met.pop(sid, None)
+                continue
+            novos[sid] = v
+            if sid in met and met[sid]:
+                met[sid][0] = v
+        x["sensores"] = novos
+        if novos:
+            x["mediana"] = round(statistics.median(novos.values()), 1)
+            x["n"] = len(novos)
+            n += 1
+    est = historico.setdefault("estado", {})
+    for k in ("k_seco", "anomalia_seca", "t_seco"):   # calibrados na escala antiga: recalibram sozinhos
+        est.pop(k, None)
+    est["correcao"] = C.CORRECAO_PM
+    return n
+
+
 def qc_ab(a, b):
     if a is None or b is None:
         return (a is not None or b is not None), "um canal só"
@@ -144,6 +218,7 @@ def qc_ab(a, b):
 def leitura_10min(s):
     """Média de 10 min sem correção (como no mapa da PurpleAir), com o mesmo controle de canais."""
     a, b = s.get("a10"), s.get("b10")
+    a, b = (None if v is not None and v > C.PM_BRUTO_MAX else v for v in (a, b))
     canal = C.CANAL_UNICO.get(s.get("id"))
     if canal:
         v = a if canal == "a" else b
@@ -159,16 +234,22 @@ def processar_sensor(s):
     s["pm10min_bruto"] = leitura_10min(s)
     a, b = s.get("a"), s.get("b")
     canal = C.CANAL_UNICO.get(s.get("id"))
+    acima = [v for v in (a, b) if v is not None and v > C.PM_BRUTO_MAX]
     if canal:   # um canal com defeito conhecido: usa só o outro (config.CANAL_UNICO)
         v = a if canal == "a" else b
+        if v is not None and v > C.PM_BRUTO_MAX:
+            v = None
         s["valido"] = v is not None
-        s["motivo"] = f"só o canal {canal.upper()} (o outro está com defeito)"
+        s["motivo"] = (f"só o canal {canal.upper()} (o outro está com defeito)" if v is not None
+                       else f"canal {canal.upper()} acima do limite físico do sensor")
         s["pm_bruto"] = None if v is None else round(v, 1)
         s["pm"] = round(correcao_epa(v, s.get("ur")), 1) if v is not None else None
         s["classe"] = C.classe_de(s["pm"])
         return s
     ok, motivo = qc_ab(a, b)
     vals = [v for v in (a, b) if v is not None]
+    if acima:   # leitura impossível em algum canal: defeito, não fumaça
+        ok, motivo = False, f"leitura acima do limite físico do sensor ({max(acima):.0f} µg/m³)"
     s["valido"] = bool(ok and vals)
     s["motivo"] = motivo if not s["valido"] or motivo != "ok" else None
     s["pm_bruto"] = round(sum(vals) / len(vals), 1) if vals else None
@@ -840,6 +921,11 @@ def prever(agora, p0, historico, meteo, focos, lavagem=None, chuva_obs=None, cam
                               "fator_ventilacao": round(fv_l, 2), "fumaca_distante_ug": round(k_l * x_l, 1),
                               "dtheta_k": None if CL.dtheta(m)[0] is None else round(CL.dtheta(m)[0], 1),
                               "richardson": None if CL.richardson(m) is None else round(CL.richardson(m), 2)})
+        # ENS (publicada desde 09/11/2026): média simples de F24P, CAMS ajustado e persistência.
+        # No teste fora da amostra (20/10 a 09/11) errou 5-18% menos que a F24 em 6-24 h nas três
+        # cidades avaliadas, sem perder acerto de classe; trocar de variante pelo desempenho recente foi pior.
+        membros = [p0 if n == "persistencia" else variantes.get(n, variantes["F24"]) for n in C.ENS_MEMBROS]
+        variantes["ENS"] = round(sum(membros) / len(membros), 1)
         pm = variantes[C.MODELO_PUBLICADO]
         sig = C.SIGMA_BASE + C.SIGMA_POR_RAIZ_H * math.sqrt(h)
         prev.append({
@@ -1229,6 +1315,14 @@ def processar_regiao(reg, a, agora, h0, teste, status, chave, purpleair, amostra
     mb_resumo = (mb[1] if mb else {}) or {}
     historico = ler_json("historico.json", {"horas": []}, pasta) if not teste else {"horas": []}
     log = ler_json("validacao_log.json", {"previsoes": []}, pasta) if not teste else {"previsoes": []}
+    if not teste and historico.get("horas") and historico.get("estado", {}).get("correcao") != C.CORRECAO_PM:
+        # Troca da correção do PM2,5 (01/12/2026): converte o histórico e guarda à parte a validação
+        # antiga, cujas previsões e medições estavam na escala anterior.
+        n_mig = migrar_correcao(historico)
+        if log.get("previsoes"):
+            gravar_json("validacao_log_correcao_antiga.json", log, pasta)
+            log = {"previsoes": []}
+        print(f"  [{reg['id']}] histórico convertido para a correção {C.CORRECAO_PM} ({n_mig} horas)")
 
     # PM2,5: sensores da cidade (mediana) e estações de referência do entorno (só exibidas)
     sensores, meteo, anterior_sint = [], [], None
@@ -1467,7 +1561,7 @@ def processar_regiao(reg, a, agora, h0, teste, status, chave, purpleair, amostra
                   "criterios": {"recem_extinto_h": C.RECEM_EXTINTO_H, "incendio_duracao_h": C.INCENDIO_DURACAO_H,
                                 "incendio_pixels": C.INCENDIO_PIXELS, "incendio_frp_mw": C.INCENDIO_FRP_MW},
                   "aneis_km": C.IFB_ANEIS_KM},
-        "modelo": {"versao": f"v0.5 · variante {C.MODELO_PUBLICADO} (fundo regional + fogo a barlavento + chuva prevista e observada)", **info,
+        "modelo": {"versao": f"v0.6 · variante {C.MODELO_PUBLICADO} (conjunto: F24P + CAMS ajustado + persistência)", **info,
                    "variantes_no_site": no_site,
                    "tem_925": any(l.get("v925") is not None for l in meteo),
                    "parametros": {"pm_base": C.PM_BASE, "tau_persist_h": C.TAU_PERSIST_H, "k_fogo_inicial": C.K_FOGO,
