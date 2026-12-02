@@ -39,7 +39,7 @@ DOCS = RAIZ / "docs"
 SAIDA = DOCS / "boletim"
 SITE = "https://ufamcca.github.io/qualiar_BETA/"
 COMISSAO = "Comissão de Qualidade do Ar da UFAM"
-FIM_DA_SERIE = "2026-11-30"          # boletins diários até o fim de novembro (ajuste se precisar)
+FIM_DA_SERIE = "2026-12-30"          # boletins diários até o fim de novembro (ajuste se precisar)
 PNG_DIAS = 3                         # imagens antigas apagadas depois disto (o texto fica no arquivo)
 
 # horário de emissão (hora local) -> janela da previsão: (rótulo, dia relativo, hora inicial, hora final)
