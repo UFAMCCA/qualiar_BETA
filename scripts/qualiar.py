@@ -16,6 +16,7 @@ import argparse
 import gzip
 import json
 import math
+import statistics
 import os
 import random
 import sys
@@ -111,9 +112,31 @@ def ponto_cardeal(g):
 
 # ================================================================ PM2,5
 def correcao_epa(cf1: float, ur: float | None) -> float:
-    """Correção EPA para PurpleAir (Barkjohn et al. 2021) com a extensão para
-    fumaça extrema (Barkjohn et al. 2022). cf1 = média dos canais A e B (cf_1)."""
+    """Correção EPA para PurpleAir sobre o canal cf_1 (média dos canais A e B),
+    conforme Barkjohn et al. (2022), Sensors 22(24):9669, eqs. 1-3:
+      cf1 < 570:        0,524·cf1 − 0,0862·UR + 5,75   (correção nacional dos EUA, Barkjohn et al. 2021)
+      570 ≤ cf1 < 611:  transição linear entre as duas equações
+      cf1 ≥ 611:        4,21e-4·cf1² + 0,392·cf1 + 3,44 (fumaça extrema)
+    Até 01/12/2026 o sistema usava, por engano, a equação por faixas do mapa de fumaça da EPA
+    (coeficientes 0,786 e 0,69), que foi escrita para o canal cf_atm; aplicada ao cf_1 ela
+    superestimava os valores acima de ~30 µg/m³ (de 20% a 50%)."""
     ur = 50.0 if ur is None else max(0.0, min(100.0, ur))
+    pa = max(0.0, cf1)
+    baixa = 0.524 * pa - 0.0862 * ur + 5.75
+    alta = 4.21e-4 * pa ** 2 + 0.392 * pa + 3.44
+    if pa < 570:
+        v = baixa
+    elif pa < 611:
+        f = 0.0244 * pa - 13.9
+        v = f * alta + (1 - f) * baixa
+    else:
+        v = alta
+    return max(0.0, v)
+
+
+def _correcao_antiga(cf1: float, ur: float) -> float:
+    """Equação usada até 01/12/2026 (a do mapa de fumaça da EPA, feita para cf_atm, aplicada ao cf_1).
+    Só serve para desfazer a correção antiga no histórico (migrar_correcao)."""
     pa = max(0.0, cf1)
     if pa < 30:
         v = 0.524 * pa - 0.0862 * ur + 5.75
@@ -129,6 +152,57 @@ def correcao_epa(cf1: float, ur: float | None) -> float:
     else:
         v = 2.966 + 0.69 * pa + 8.84e-4 * pa ** 2
     return max(0.0, v)
+
+
+def recorrigir(pm_antigo: float, ur: float | None) -> float | None:
+    """Recupera a leitura bruta (cf_1) a partir do valor corrigido pela equação antiga e aplica a
+    correção atual. Devolve None se a leitura bruta passar do limite físico do sensor."""
+    ur = 50.0 if ur is None else max(0.0, min(100.0, ur))
+    if pm_antigo <= 0:
+        return correcao_epa(0.0, ur)
+    lo, hi = 0.0, 20000.0
+    for _ in range(60):   # a equação antiga é crescente na leitura bruta: busca binária
+        meio = (lo + hi) / 2
+        if _correcao_antiga(meio, ur) < pm_antigo:
+            lo = meio
+        else:
+            hi = meio
+    bruto = (lo + hi) / 2
+    if bruto > C.PM_BRUTO_MAX:
+        return None
+    return round(correcao_epa(bruto, ur), 1)
+
+
+def migrar_correcao(historico: dict) -> int:
+    """Converte, uma única vez, o histórico gravado com a correção antiga para a atual
+    (Barkjohn et al. 2022 sobre cf_1). Recalcula cada sensor e a mediana de cada hora."""
+    n = 0
+    for x in historico.get("horas", []):
+        sens, met = x.get("sensores") or {}, x.get("met") or {}
+        if not sens:
+            continue
+        novos = {}
+        for sid, pm in sens.items():
+            if not isinstance(pm, (int, float)):
+                continue
+            ur = (met.get(sid) or [None, None])[1]
+            v = recorrigir(pm, ur)
+            if v is None:
+                met.pop(sid, None)
+                continue
+            novos[sid] = v
+            if sid in met and met[sid]:
+                met[sid][0] = v
+        x["sensores"] = novos
+        if novos:
+            x["mediana"] = round(statistics.median(novos.values()), 1)
+            x["n"] = len(novos)
+            n += 1
+    est = historico.setdefault("estado", {})
+    for k in ("k_seco", "anomalia_seca", "t_seco"):   # calibrados na escala antiga: recalibram sozinhos
+        est.pop(k, None)
+    est["correcao"] = C.CORRECAO_PM
+    return n
 
 
 def qc_ab(a, b):
@@ -1241,6 +1315,14 @@ def processar_regiao(reg, a, agora, h0, teste, status, chave, purpleair, amostra
     mb_resumo = (mb[1] if mb else {}) or {}
     historico = ler_json("historico.json", {"horas": []}, pasta) if not teste else {"horas": []}
     log = ler_json("validacao_log.json", {"previsoes": []}, pasta) if not teste else {"previsoes": []}
+    if not teste and historico.get("horas") and historico.get("estado", {}).get("correcao") != C.CORRECAO_PM:
+        # Troca da correção do PM2,5 (01/12/2026): converte o histórico e guarda à parte a validação
+        # antiga, cujas previsões e medições estavam na escala anterior.
+        n_mig = migrar_correcao(historico)
+        if log.get("previsoes"):
+            gravar_json("validacao_log_correcao_antiga.json", log, pasta)
+            log = {"previsoes": []}
+        print(f"  [{reg['id']}] histórico convertido para a correção {C.CORRECAO_PM} ({n_mig} horas)")
 
     # PM2,5: sensores da cidade (mediana) e estações de referência do entorno (só exibidas)
     sensores, meteo, anterior_sint = [], [], None

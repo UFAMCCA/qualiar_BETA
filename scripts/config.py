@@ -55,6 +55,10 @@ CANAL_UNICO = {206677: "b", 165023: "a"}
 # perto de 1.000 µg/m³ e as maiores leituras reais em Parintins (out-nov/2026) ficaram abaixo de 1.500.
 PM_BRUTO_MAX = 2500.0
 
+# Correção do PM2,5 em uso (gravada em historico.json/estado.correcao). Ao mudar, o histórico
+# é convertido uma vez na próxima coleta (qualiar.migrar_correcao).
+CORRECAO_PM = "barkjohn2022_cf1"
+
 # ---------------------------------------------------------------- regiões
 # Manaus é a região original (focos do MonitorBETA, NAMA como centro). As
 # demais usam os focos do INPE dos municípios listados e a estação indicada

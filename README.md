@@ -40,7 +40,7 @@ Se o sensor for privado na PurpleAir, a chave de leitura não o enxerga; nesse c
 
 ## O que roda a cada hora
 
-1. **PM2,5.** Lê os canais A e B (cf_1) de cada sensor externo, descarta os que divergem mais de 5 µg/m³ e 70% (critério EPA) e aplica a correção da EPA com a extensão para fumaça extrema (Barkjohn et al., 2021 e 2022). O valor da cidade é a mediana das estações válidas. A tendência é a variação média por hora nas últimas 3 h.
+1. **PM2,5.** Lê os canais A e B (cf_1) de cada sensor externo, descarta os que divergem mais de 5 µg/m³ e 70% (critério EPA) e aplica a correção da EPA para o canal cf_1 de Barkjohn et al. (2022, *Sensors* 22:9669): 0,524·x − 0,0862·UR + 5,75 até x = 570, transição até 611 e 4,21×10⁻⁴·x² + 0,392·x + 3,44 acima disso. Até 01/12/2026 o sistema usava por engano a equação por faixas do mapa de fumaça da EPA (coeficientes 0,786 e 0,69), que é para o canal cf_atm; aplicada ao cf_1 ela superestimava os valores acima de ~30 µg/m³. Na primeira coleta com o código novo, o histórico de cada cidade é convertido uma vez (`migrar_correcao`) e a validação antiga é guardada em `validacao_log_correcao_antiga.json`. O valor da cidade é a mediana das estações válidas. A tendência é a variação média por hora nas últimas 3 h.
 2. **Tempo.** Temperatura, umidade, chuva, chance de chuva e vento para as próximas 72 h; dias sem chuva (dias locais com menos de 1 mm) e chuva acumulada em 7 e 30 dias.
 3. **Focos.** Por município: ativos, recém-extintos (extinção estimada há até 12 h) e prováveis incêndios (foco ativo há 24 h ou mais, ou com 10 pixels ou mais, ou com FRP de 100 MW ou mais). Distância e rumo de cada foco medidos a partir da NAMA.
 4. **Índice de fogo a barlavento (IFB).** Para cada foco e cada hora-alvo:
