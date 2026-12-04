@@ -1,1 +1,1 @@
-{"type":"FeatureCollection","features":[{"type":"Feature","geometry":{"type":"Point","coordinates":[-67.19464,-9.64763]},"properties":{"id":"E4c1f7a7a44","municipio":"Lábrea","categoria":"extinto","provavel_incendio":false,"dist_km":762.5,"rumo":216.0,"idade_h":33.6,"frp_max":4.11,"n_pixels":1,"duracao_h":0.0,"ultima_deteccao":"2026-12-03T05:37:00Z","primeira_deteccao":"2026-12-03T05:37:00Z","fim_emissao":"2026-12-03T16:37:00Z","influencia":{"24":0.0}}}]}
+{"type":"FeatureCollection","features":[]}
