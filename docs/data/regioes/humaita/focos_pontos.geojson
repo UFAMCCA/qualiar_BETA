@@ -1,1 +1,1 @@
-{"type":"FeatureCollection","features":[{"type":"Feature","geometry":{"type":"Point","coordinates":[-63.52362,-9.5969]},"properties":{"id":"Ed9288ee8a9","municipio":"Alto Paraíso (RO)","categoria":"extinto","provavel_incendio":false,"dist_km":238.2,"rumo":193.0,"idade_h":30.6,"frp_max":0.53,"n_pixels":1,"duracao_h":0.0,"ultima_deteccao":"2026-12-06T05:37:00Z","primeira_deteccao":"2026-12-06T05:37:00Z","fim_emissao":"2026-12-06T17:15:00Z","influencia":{"0":0.0}}}]}
+{"type":"FeatureCollection","features":[]}
