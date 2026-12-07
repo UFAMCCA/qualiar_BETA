@@ -1,1 +1,1 @@
-{"type":"FeatureCollection","features":[]}
+{"type":"FeatureCollection","features":[{"type":"Feature","geometry":{"type":"Point","coordinates":[-61.05854,-7.67519]},"properties":{"id":"E96196391ba","municipio":"Novo Aripuanã","categoria":"extinto","provavel_incendio":false,"dist_km":459.5,"rumo":150.0,"idade_h":30.0,"frp_max":8.58,"n_pixels":2,"duracao_h":0.0,"ultima_deteccao":"2026-12-06T17:15:00Z","primeira_deteccao":"2026-12-06T17:15:00Z","fim_emissao":"2026-12-06T18:15:00Z","influencia":{"12":0.0}}}]}
