@@ -1,1 +1,1 @@
-{"type":"FeatureCollection","features":[]}
+{"type":"FeatureCollection","features":[{"type":"Feature","geometry":{"type":"Point","coordinates":[-63.4214,-7.1417]},"properties":{"id":"E16119b2038","municipio":"Canutama","categoria":"extinto","provavel_incendio":false,"dist_km":340.0,"rumo":185.0,"idade_h":20.1,"frp_max":null,"n_pixels":1,"duracao_h":0.0,"ultima_deteccao":"2026-12-08T01:06:00Z","primeira_deteccao":"2026-12-08T01:06:00Z","fim_emissao":"2026-12-08T01:27:00Z","influencia":{"6":0.0}}}]}
