@@ -1,1 +1,1 @@
-{"type":"FeatureCollection","features":[{"type":"Feature","geometry":{"type":"Point","coordinates":[-68.38731,-5.3489]},"properties":{"id":"E65e5cbbf9b","municipio":"Jutaí","categoria":"extinto","provavel_incendio":false,"dist_km":210.4,"rumo":121.0,"idade_h":39.4,"frp_max":13.41,"n_pixels":1,"duracao_h":0.0,"ultima_deteccao":"2026-12-06T19:51:00Z","primeira_deteccao":"2026-12-06T19:51:00Z","fim_emissao":"2026-12-07T17:56:00Z","influencia":{"0":0.0}}}]}
+{"type":"FeatureCollection","features":[]}
