@@ -1,1 +1,1 @@
-{"type":"FeatureCollection","features":[]}
+{"type":"FeatureCollection","features":[{"type":"Feature","geometry":{"type":"Point","coordinates":[-66.62582,-1.86691]},"properties":{"id":"Eaecf175af7","municipio":"Japurá","categoria":"recem_extinto","provavel_incendio":false,"dist_km":470.1,"rumo":53.0,"idade_h":5.4,"frp_max":18.35,"n_pixels":1,"duracao_h":0.0,"ultima_deteccao":"2026-12-13T17:43:00Z","primeira_deteccao":"2026-12-13T17:43:00Z","fim_emissao":"2026-12-13T18:25:00Z","influencia":{}}}]}
