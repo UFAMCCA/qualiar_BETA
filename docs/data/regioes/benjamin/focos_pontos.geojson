@@ -1,1 +1,1 @@
-{"type":"FeatureCollection","features":[{"type":"Feature","geometry":{"type":"Point","coordinates":[-67.81135,-2.85799]},"properties":{"id":"Ef3e98c523c","municipio":"Tonantins","categoria":"extinto","provavel_incendio":false,"dist_km":298.8,"rumo":55.0,"idade_h":40.1,"frp_max":1.49,"n_pixels":1,"duracao_h":0.0,"ultima_deteccao":"2026-12-17T18:10:00Z","primeira_deteccao":"2026-12-17T18:10:00Z","fim_emissao":"2026-12-17T18:49:00Z","influencia":{"0":0.0}}}]}
+{"type":"FeatureCollection","features":[]}
