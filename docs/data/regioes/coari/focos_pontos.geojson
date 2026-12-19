@@ -1,1 +1,1 @@
-{"type":"FeatureCollection","features":[{"type":"Feature","geometry":{"type":"Point","coordinates":[-62.92095,-0.53475]},"properties":{"id":"Ec3b9c837c2","municipio":"Barcelos","categoria":"extinto","provavel_incendio":false,"dist_km":396.8,"rumo":3.0,"idade_h":25.3,"frp_max":5.17,"n_pixels":1,"duracao_h":0.0,"ultima_deteccao":"2026-12-18T16:54:00Z","primeira_deteccao":"2026-12-18T16:54:00Z","fim_emissao":"2026-12-18T17:47:00Z","influencia":{"1":0.0}}}]}
+{"type":"FeatureCollection","features":[]}
