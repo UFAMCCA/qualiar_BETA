@@ -1,1 +1,1 @@
-{"type":"FeatureCollection","features":[]}
+{"type":"FeatureCollection","features":[{"type":"Feature","geometry":{"type":"Point","coordinates":[-64.03853,-8.61809]},"properties":{"id":"Ebddff5e6cd","municipio":"Canutama","categoria":"ativo","provavel_incendio":false,"dist_km":512.5,"rumo":191.0,"idade_h":11.3,"frp_max":10.51,"n_pixels":2,"duracao_h":0.0,"ultima_deteccao":"2026-12-21T05:57:00Z","primeira_deteccao":"2026-12-21T05:57:00Z","fim_emissao":null,"influencia":{}}}]}
