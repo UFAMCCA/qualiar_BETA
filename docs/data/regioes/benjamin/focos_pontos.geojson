@@ -1,1 +1,1 @@
-{"type":"FeatureCollection","features":[]}
+{"type":"FeatureCollection","features":[{"type":"Feature","geometry":{"type":"Point","coordinates":[-69.1489,-2.956]},"properties":{"id":"E9aa1b39670","municipio":"Santo Antônio do Içá","categoria":"extinto","provavel_incendio":false,"dist_km":186.6,"rumo":31.0,"idade_h":25.9,"frp_max":2.31,"n_pixels":1,"duracao_h":0.0,"ultima_deteccao":"2026-12-24T18:19:00Z","primeira_deteccao":"2026-12-24T18:19:00Z","fim_emissao":"2026-12-24T19:17:00Z","influencia":{"12":0.011}}}]}
