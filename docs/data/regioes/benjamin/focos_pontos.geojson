@@ -1,1 +1,1 @@
-{"type":"FeatureCollection","features":[{"type":"Feature","geometry":{"type":"Point","coordinates":[-67.76453,-5.13147]},"properties":{"id":"E32ccd42b44","municipio":"Carauari","categoria":"extinto","provavel_incendio":false,"dist_km":263.7,"rumo":108.0,"idade_h":41.6,"frp_max":0.51,"n_pixels":1,"duracao_h":0.0,"ultima_deteccao":"2026-12-24T17:38:00Z","primeira_deteccao":"2026-12-24T17:38:00Z","fim_emissao":"2026-12-24T18:19:00Z","influencia":{"6":0.0}}}]}
+{"type":"FeatureCollection","features":[]}
